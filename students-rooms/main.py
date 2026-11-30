@@ -1,17 +1,18 @@
 """Entry point for the Students and Rooms data processing utility."""
 
-import json
-import psycopg2
-
 import argparse
+import json
 import sys
 from pathlib import Path
 from typing import Any
 
+import psycopg2
+
 from src.config import load_db_config
 from src.database import DataBaseManager
 from src.exporter import DataExporter, JsonExporter, XmlExporter
-from src.loader import JsonLoader
+from src.loader import JsonLoader, load_sql
+from src.repository import StudentRoomRepository
 
 ANALYTICAL_QUERIES: dict[str, str] = {
     "rooms_student_count": "sql/rooms_student_count.sql",
@@ -20,56 +21,56 @@ ANALYTICAL_QUERIES: dict[str, str] = {
     "rooms_different_sex_students": "sql/rooms_different_sex_students.sql"
 }
 
+
 def parse_args() -> argparse.Namespace:
-    """ Parse command-line interface arguments.
+    """Parse command-line interface arguments.
 
     Returns:
         Passed args namespace containing students path, rooms path, output path and output format.
     """
-
     parser = argparse.ArgumentParser(
-        description = "Load students and rooms data into PostgreSql and export analytical reports"
+        description="Load students and rooms data into PostgreSQL and export analytical reports"
     )
     parser.add_argument(
         "--students",
-        type = str,
-        default = "data/students.json",
-        help = "Path to the students.json file (default: data/students.json)."
+        type=str,
+        default="data/students.json",
+        help="Path to the students.json file (default: data/students.json)."
     )
     parser.add_argument(
         "--rooms",
-        type = str,
-        default = "data/rooms.json",
-        help = "Path to the rooms.json file (default: data/rooms.json)."
+        type=str,
+        default="data/rooms.json",
+        help="Path to the rooms.json file (default: data/rooms.json)."
     )
     parser.add_argument(
         "--format",
-        type = str.lower,
-        choices = ["json", "xml"],
-        required = True,
-        help = "Output report format (json or xml)."
+        type=str.lower,
+        choices=["json", "xml"],
+        required=True,
+        help="Output report format (json or xml)."
     )
     parser.add_argument(
         "--output",
-        type = str,
-        default = None,
-        help = "Custom output file path (default: output/result.<format>)."
+        type=str,
+        default=None,
+        help="Custom output file path (default: output/result.<format>)."
     )
     return parser.parse_args()
 
+
 def get_exporter(output_format: str) -> DataExporter:
     """Function returning the appropriate exporter instance for the chosen format.
-    
+
     Args:
-        output_format: Targer format (xml or json)
-    
+        output_format: Target format (xml or json).
+
     Returns:
         An instance of DataExporter subclass.
-    
+
     Raises:
         ValueError: If an unsupported format is provided.
     """
-
     exporters: dict[str, DataExporter] = {
         "json": JsonExporter(),
         "xml": XmlExporter()
@@ -78,9 +79,9 @@ def get_exporter(output_format: str) -> DataExporter:
         raise ValueError(f"Unsupported file format: {output_format}")
     return exporters[output_format]
 
-def main():
-    """Run the ETL (Extract, Transform, Load) and analytical reporting pipeline."""
 
+def main() -> None:
+    """Run the ETL (Extract, Transform, Load) and analytical reporting pipeline."""
     args = parse_args()
 
     output_path = args.output or f"output/result.{args.format}"
@@ -96,20 +97,22 @@ def main():
         results: dict[str, list[dict[str, Any]]] = {}
 
         with DataBaseManager(db_config) as db:
-            db.execute_sql_file("sql/schema.sql")
-            db.clear_tables()
+            db.execute(load_sql("sql/schema.sql"))
 
-            # Insert rooms first to not get an error on foreing key constraints on students.room
-            db.insert_rooms(rooms_data)
-            db.insert_students(students_data)
+            repo = StudentRoomRepository(db)
+            repo.clear_tables()
 
-            # Apply indexes after bulk loading for optimal insert perfomance
-            db.execute_sql_file("sql/indexes.sql")
+            # Insert rooms first to avoid foreign key constraint errors on students.room
+            repo.insert_rooms(rooms_data)
+            repo.insert_students(students_data)
+
+            # Apply indexes after bulk loading for optimal insert performance
+            db.execute(load_sql("sql/indexes.sql"))
 
             # Execute analytical queries
             for query_name, path in ANALYTICAL_QUERIES.items():
-                results[query_name] = db.fetch_query(path)
-        
+                results[query_name] = db.fetch_query(load_sql(path))
+
         # 3) Export aggregated results to the requested format
         exporter = get_exporter(args.format)
         exporter.export(results, output_path)
@@ -134,6 +137,7 @@ def main():
     except OSError as exc:
         print(f"I/O error: {exc}", file=sys.stderr)
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

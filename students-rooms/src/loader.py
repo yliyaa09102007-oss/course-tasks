@@ -5,6 +5,11 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
+def load_sql(filepath: str) -> str:
+    path = Path(filepath)
+    if not path.is_file():
+        raise FileNotFoundError(f"SQL file not found: {filepath}")
+    return path.read_text(encoding="utf-8")
 
 class DataLoader(ABC):
     """Abstract base class (ABC) for data loaders."""

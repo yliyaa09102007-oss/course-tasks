@@ -16,10 +16,11 @@ students-rooms/
 │   ├── schema.sql							# SQL script containing tables schema
 │   └── smallest_avg_age_rooms.sql
 ├── src/
+│   ├── repository.py           			# Students and rooms table operations 
 │   ├── config.py           				# Immutable database configuration loader
-│   ├── database.py         				# PostgreSQL connection context manager and query executor
+│   ├── database.py         				# PostgreSQL connection and and query executor
 │   ├── exporter.py         				# JSON and XML report exporters
-│   └── loader.py           				# JSON file reader and data loader
+│   └── loader.py           				# JSON and SQL file loader
 ├── docker-compose.yml      				# PostgreSQL container configuration
 ├── main.py                 				# CLI entry point
 └── requirements.txt        				# Python dependencies
