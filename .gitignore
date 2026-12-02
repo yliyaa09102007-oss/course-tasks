@@ -4,3 +4,7 @@ __pycache__/
 .env
 .vscode/
 .idea/
+.venv/
+logs/
+data/*.csv
+*:Zone.Identifier
