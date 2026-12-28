@@ -1,0 +1,10 @@
+sql-tasks/pagila/
+logs/
+plugins/
+**/venv/
+__pycache__/
+*.py[cod]
+.env
+.vscode/
+.idea/
+.venv/
